@@ -1,5 +1,6 @@
 """Controlled component switches; reset/surrogate rules remain unchanged."""
 import torch
+
 from .global_pathway import GlobalPathway
 from .regional_pathway import RegionalPathway
 from .spiking_neurons import GlobalPLIF, RegionalPLIF

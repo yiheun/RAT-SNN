@@ -5,13 +5,19 @@ Regional: bounded shared beta and softplus threshold; reset spike is NOT detache
 Each forward call starts every membrane state at zero, independently per window.
 """
 import math
+
 import torch
 from torch import nn
 from torch.nn import functional as F
-from .settings import (GLOBAL_SURROGATE_SCALE, REGIONAL_SURROGATE_SCALE,
-                       REGIONAL_BETA_MIN, REGIONAL_BETA_MAX,
-                       REGIONAL_INITIAL_BETA, REGIONAL_THRESHOLD_EPSILON,
-                       REGIONAL_INITIAL_SOFTPLUS_THRESHOLD)
+
+from .settings import (
+    GLOBAL_SURROGATE_SCALE,
+    REGIONAL_BETA_MAX,
+    REGIONAL_BETA_MIN,
+    REGIONAL_INITIAL_SOFTPLUS_THRESHOLD,
+    REGIONAL_SURROGATE_SCALE,
+    REGIONAL_THRESHOLD_EPSILON,
+)
 
 
 class FastSigmoidSpike(torch.autograd.Function):

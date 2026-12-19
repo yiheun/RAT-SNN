@@ -4,16 +4,23 @@ Accept DETrial objects; dataset file discovery/loading stays outside this module
 Models from the final completed epoch are used throughout. No test-driven tuning.
 """
 import copy
+
 import numpy as np
+
 from .component_ablations import build_pathways
 from .data_standardization import prepare_source_units, prepare_training_and_evaluation
+from .evaluation_metrics import trial_metrics
 from .evaluation_protocols import personalized_partitions, personalized_source_pool
 from .settings import DATASETS, TRAINING_BUDGETS
+from .training_personalization import (
+    copy_pretrained_state,
+    initialize_from_source,
+    make_optimizer,
+    optimization_step,
+    seed_random_generators,
+)
 from .trial_batch_sampling import SourceTrialSampler, TargetTrialSampler
-from .training_personalization import (seed_random_generators, make_optimizer, optimization_step,
-                                      copy_pretrained_state, initialize_from_source)
-from .trial_logit_fusion import predict_trial_logits, select_fusion, fuse_trial_logits
-from .evaluation_metrics import trial_metrics
+from .trial_logit_fusion import fuse_trial_logits, predict_trial_logits, select_fusion
 
 
 def adapt_pathway(model, source_state, target_windows, source_windows, pathway, classes,

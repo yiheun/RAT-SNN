@@ -1,9 +1,11 @@
 """Within-trial mean logits; temperature-scaled LOGIT fusion and OOF selection."""
 from dataclasses import dataclass
+
 import numpy as np
 import torch
-from .settings import REGIONAL_FUSION_WEIGHTS, FUSION_TEMPERATURES
-from .evaluation_metrics import trial_metrics, negative_log_likelihood
+
+from .evaluation_metrics import negative_log_likelihood, trial_metrics
+from .settings import FUSION_TEMPERATURES, REGIONAL_FUSION_WEIGHTS
 
 
 @dataclass(frozen=True)

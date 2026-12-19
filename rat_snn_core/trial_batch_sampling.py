@@ -1,9 +1,11 @@
 """Class-balanced source trials, target window cycles, and size-matched replay."""
-from dataclasses import dataclass
 import math
+from dataclasses import dataclass
+
 import numpy as np
 import torch
-from .settings import WINDOWS_PER_TRIAL, TRAINING_BUDGETS
+
+from .settings import TRAINING_BUDGETS, WINDOWS_PER_TRIAL
 
 
 @dataclass(frozen=True)

@@ -5,10 +5,6 @@ number of selected trials; it is not a fixed 64 windows.
 """
 from dataclasses import dataclass
 
-# Final manuscript used for equation/setting alignment; no experimental scores
-# or trained weights are embedded in this core implementation.
-MANUSCRIPT_SHA256 = "047a90ce22adb77f036bce2ad06783ba19ad420d5b865a54fa8cb0aa91dabeb4"
-
 WINDOW_LENGTH = 4
 WINDOW_STRIDE = 1
 WINDOWS_PER_TRIAL = 4

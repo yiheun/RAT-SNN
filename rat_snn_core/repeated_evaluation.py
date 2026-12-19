@@ -1,7 +1,8 @@
 """Ten independent runs with fixed partitions; never ensemble run predictions."""
 import numpy as np
-from .settings import RANDOM_REPETITIONS
+
 from .evaluation_metrics import aggregate_subject_scores, row_normalized_confusion
+from .settings import RANDOM_REPETITIONS
 
 
 def evaluate_ten_runs(evaluate_run, random_seeds):

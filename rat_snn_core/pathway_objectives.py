@@ -1,8 +1,9 @@
 """Window/trial classification, Global firing rate, normalized rehearsal loss."""
 import torch
 from torch.nn import functional as F
-from .settings import (LABEL_SMOOTHING, TRIAL_LOSS_WEIGHT, TARGET_FIRING_RATE,
-                       FIRING_RATE_WEIGHT, SOURCE_REHEARSAL_WEIGHT)
+
+from .sensitivity import current
+from .settings import LABEL_SMOOTHING, TARGET_FIRING_RATE
 
 
 def classification_objective(logits, labels, parent_trial_ids):
@@ -19,19 +20,21 @@ def classification_objective(logits, labels, parent_trial_ids):
         trial_labels.append(labels[mask][0])
     trial_loss = F.cross_entropy(torch.stack(trial_logits), torch.stack(trial_labels),
                                  label_smoothing=LABEL_SMOOTHING)
-    return window_loss + TRIAL_LOSS_WEIGHT * trial_loss
+    return window_loss + current().trial * trial_loss
 
 
 def pathway_objective(details, labels, parent_trial_ids, pathway):
     loss = classification_objective(details["main_logits"], labels, parent_trial_ids)
     if pathway == "global":
-        loss = loss + FIRING_RATE_WEIGHT * (details["firing_rates"] - TARGET_FIRING_RATE).square().mean()
+        loss = loss + current().rate * (details["firing_rates"] - TARGET_FIRING_RATE).square().mean()
     elif pathway != "regional":
         raise ValueError(pathway)
     return loss
 
 
-def rehearsal_objective(target_loss, source_loss, weight=SOURCE_REHEARSAL_WEIGHT):
+def rehearsal_objective(target_loss, source_loss, weight=None):
+    if weight is None:
+        weight=current().rehearsal
     if weight < 0:
         raise ValueError("Rehearsal weight cannot be negative")
     return (target_loss + weight * source_loss) / (1.0 + weight)

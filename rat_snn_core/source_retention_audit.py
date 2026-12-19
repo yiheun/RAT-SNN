@@ -1,41 +1,83 @@
-"""Matched Global source-retention comparison on previously available source data."""
-import copy
+"""Source trials held out before standardization, fitting and replay."""
+
 import numpy as np
-from .personalized_evaluation import adapt_pathway
-from .trial_logit_fusion import predict_trial_logits
+
+from .components import build_component, ids, restore_model
+from .data_standardization import prepare_source_units, prepare_window_trials
 from .evaluation_metrics import trial_metrics
-from .training_personalization import seed_random_generators
+from .trial_logit_fusion import (
+    FusionParameters,
+    fuse_trial_logits,
+    predict_trial_logits,
+)
 
 
-def compare_source_retention(pretrained_global_model, source_state, target_training_windows,
-                              target_test_windows, source_windows, audit_windows, seed,
-                              device="cpu", steps_per_epoch=None):
-    """SEED-IV Global-only controlled comparison; caller supplies a FIXED audit set.
+def split_source(trials, classes):
+    """Prespecified: last chronological trial of each class in every source unit is audit."""
+    fit, audit = [], []
+    for subject, session in sorted({(t.subject, t.session) for t in trials}):
+        for label in range(classes):
+            pool = sorted(
+                [t for t in trials if (t.subject, t.session, t.label) == (subject, session, label)],
+                key=lambda t: t.trial,
+            )
+            if len(pool) < 2:
+                raise ValueError("Need at least two trials per class per source unit")
+            fit.extend(pool[:-1])
+            audit.append(pool[-1])
+    if {t.identity for t in fit} & {t.identity for t in audit}:
+        raise AssertionError("Source split overlap")
+    return fit, audit
 
-    Audit trials belong to the source pool and are deliberately not removed from
-    rehearsal eligibility. This measures retention, not unseen-source generalization.
-    Both conditions use the same initialization, target split and sampling seed.
-    """
-    if not audit_windows or not {t.identity for t in audit_windows} <= {t.identity for t in source_windows}:
-        raise ValueError("The fixed audit subset must belong to the available source pool")
-    if len({t.identity for t in audit_windows}) != len(audit_windows):
-        raise ValueError("Audit trials must be unique")
-    counts = [sum(t.label == k for t in audit_windows) for k in range(4)]
-    if min(counts) < 1 or len(set(counts)) != 1:
-        raise ValueError("SEED-IV audit subset must contain equal trial counts for all four classes")
-    audit_labels = [t.label for t in audit_windows]
-    target_labels = [t.label for t in target_test_windows]
-    output = {}
-    for rehearsal in (False, True):
-        seed_random_generators(seed)
-        model = copy.deepcopy(pretrained_global_model).to(device)
-        model.load_state_dict(source_state)
-        before = trial_metrics(audit_labels, predict_trial_logits(model, audit_windows, device).argmax(1), 4)
-        adapt_pathway(model, source_state, target_training_windows, source_windows,
-                      "global", 4, np.random.default_rng(seed), device, rehearsal, steps_per_epoch)
-        after = trial_metrics(audit_labels, predict_trial_logits(model, audit_windows, device).argmax(1), 4)
-        target = trial_metrics(target_labels, predict_trial_logits(model, target_test_windows, device).argmax(1), 4)
-        output["with_rehearsal" if rehearsal else "without_rehearsal"] = {
-            "source_before": before, "source_after": after, "target": target,
-            "source_accuracy_change": after["accuracy"] - before["accuracy"]}
-    return output
+
+def evaluate_audit(fit, held_out, selections, work, config_id, classes, device):
+    """Use each block's target-validation rule for both source measurements."""
+    _, stats = prepare_source_units(fit)
+    windows = [prepare_window_trials([t], stats[t.subject, t.session])[0] for t in held_out]
+    labels = [t.label for t in windows]
+    before = {}
+    models = {}
+    for prefix in ("g", "r"):
+        key = prefix + "_full"
+        model = build_component(key, classes, 0, device)
+        restore_model(work / key / "source.pt", model, config_id)
+        before[prefix] = predict_trial_logits(model, windows, device)
+        models[prefix] = model
+    changes = {}
+    records = []
+    for condition, suffix in [("S1", "_noreh"), ("full_fusion", "_full")]:
+        for b in selections[condition]:
+            params = FusionParameters(**b["parameters"])
+            after = {}
+            for prefix, model in models.items():
+                name = prefix + suffix
+                path = work / name / f"block{b['test_block'] or 0}.pt"
+                restore_model(path, model, config_id)
+                after[prefix] = predict_trial_logits(model, windows, device)
+
+            def outputs(pair):
+                return {
+                    "global": pair["g"],
+                    "regional": pair["r"],
+                    "fused": fuse_trial_logits(pair["g"], pair["r"], params),
+                }
+
+            pre, post = outputs(before), outputs(after)
+            for branch in pre:
+                predictions = [z.argmax(1) for z in (pre[branch], post[branch])]
+                a, c = [trial_metrics(labels, y, classes)["accuracy"] for y in predictions]
+                name = ("S1" if suffix == "_noreh" else "S2") + "_" + branch
+                changes.setdefault(name, []).append((a, c, c - a))
+                records.append(
+                    dict(
+                        condition=name,
+                        block=b["test_block"],
+                        parameters=params,
+                        predictions_before=predictions[0],
+                        predictions_after=predictions[1],
+                    )
+                )
+    scores = {
+        k: dict(zip(("before", "after", "change"), np.mean(v, axis=0))) for k, v in changes.items()
+    }
+    return dict(ids=ids(held_out), fit_ids=ids(fit), labels=labels, blocks=records, scores=scores)

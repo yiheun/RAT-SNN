@@ -2,8 +2,10 @@
 import torch
 from torch import nn
 from torch.nn import functional as F
-from .spiking_neurons import GlobalPLIF
+
+from .sensitivity import current as run_options
 from .settings import RMS_EPSILON
+from .spiking_neurons import GlobalPLIF
 
 
 def xavier_linear(layer):
@@ -111,8 +113,8 @@ class GlobalPathway(nn.Module):
         self.temporal_classifier = GlobalTemporalClassifier(n_classes)
 
     def forward(self, x, return_details=False):
-        if x.ndim != 4 or tuple(x.shape[1:]) != (4, 62, 5) or not torch.isfinite(x).all():
-            raise ValueError("Expected finite standardized DE windows [B,4,62,5]")
+        if x.ndim != 4 or tuple(x.shape[1:]) != (run_options().window, 62, 5) or not torch.isfinite(x).all():
+            raise ValueError("Expected finite standardized DE windows [B,T,62,5]")
         weighted, scales = self.bandse(x)
         logits, rates = self.temporal_classifier(self.global_branch(weighted))
         if return_details:

@@ -4,8 +4,11 @@ Estimate first/second moments from original frames, never overlapping windows.
 Labels use zero-based indices 0,...,K-1, corresponding to 1,...,K in the paper.
 """
 from dataclasses import dataclass
+
 import numpy as np
-from .settings import STD_EPSILON, CLIPPING_BOUND, WINDOW_LENGTH, WINDOW_STRIDE
+
+from .sensitivity import current
+from .settings import CLIPPING_BOUND, STD_EPSILON, WINDOW_STRIDE
 
 
 @dataclass(frozen=True)
@@ -27,7 +30,7 @@ class WindowTrial:
     session: int
     trial: int
     label: int
-    windows: np.ndarray  # [N,4,62,5]; each window belongs to this trial only
+    windows: np.ndarray  # [N,T,62,5]; each window belongs to this trial only
 
     @property
     def identity(self):
@@ -39,8 +42,8 @@ def validate_trials(trials):
         raise ValueError("Trials must be nonempty and have unique subject-session-trial identities")
     for t in trials:
         x = np.asarray(t.frames)
-        if x.ndim != 3 or x.shape[1:] != (62, 5) or len(x) < WINDOW_LENGTH:
-            raise ValueError("Each trial must contain at least four frames shaped [L,62,5]")
+        if x.ndim != 3 or x.shape[1:] != (62, 5) or len(x) < current().window:
+            raise ValueError("Each trial must contain at least T frames shaped [L,62,5]")
         if not np.isfinite(x).all() or t.label < 0:
             raise ValueError("DE values must be finite and class labels nonnegative")
 
@@ -69,11 +72,11 @@ class TrialBalancedStandardizer:
 
 
 def construct_trial_windows(standardized_frames):
-    """T=4, stride=1; no padding, no windows crossing trial boundaries."""
+    """T=4 by default, stride=1; no padding, no windows crossing trial boundaries."""
     x = np.asarray(standardized_frames, dtype=np.float32)
-    if x.ndim != 3 or x.shape[1:] != (62, 5) or len(x) < WINDOW_LENGTH:
-        raise ValueError("Expected at least four frames with shape [L,62,5]")
-    view = np.lib.stride_tricks.sliding_window_view(x, WINDOW_LENGTH, axis=0)
+    if x.ndim != 3 or x.shape[1:] != (62, 5) or len(x) < current().window:
+        raise ValueError("Expected at least T frames with shape [L,62,5]")
+    view = np.lib.stride_tricks.sliding_window_view(x, current().window, axis=0)
     return np.moveaxis(view, -1, 1)[::WINDOW_STRIDE].copy()
 
 

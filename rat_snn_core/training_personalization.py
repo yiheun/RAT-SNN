@@ -2,11 +2,18 @@
 import copy
 import math
 import random
+
 import numpy as np
 import torch
-from .settings import (TRAINING_BUDGETS, WEIGHT_DECAY, GRADIENT_CLIPPING,
-                       CROSS_SUBJECT_MAX_EPOCHS, EARLY_STOPPING_PATIENCE)
+
 from .pathway_objectives import pathway_objective, rehearsal_objective
+from .settings import (
+    CROSS_SUBJECT_MAX_EPOCHS,
+    EARLY_STOPPING_PATIENCE,
+    GRADIENT_CLIPPING,
+    TRAINING_BUDGETS,
+    WEIGHT_DECAY,
+)
 
 
 def seed_random_generators(seed):
@@ -62,7 +69,10 @@ def validation_objective(model, window_trials, pathway, device="cpu"):
     Validation subject data never enter optimizer updates or fitted statistics.
     """
     from torch.nn import functional as F
-    from .settings import LABEL_SMOOTHING, TRIAL_LOSS_WEIGHT, FIRING_RATE_WEIGHT, TARGET_FIRING_RATE
+
+    from .sensitivity import current
+    from .settings import LABEL_SMOOTHING, TARGET_FIRING_RATE
+    TRIAL_LOSS_WEIGHT,FIRING_RATE_WEIGHT=current().trial,current().rate
     was_training = model.training
     model.eval()
     window_ce, count, trial_logits, labels, rate_sum = 0.0, 0, [], [], None

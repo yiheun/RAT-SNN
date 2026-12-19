@@ -5,11 +5,11 @@
     regional_model = RegionalPathway(n_classes=3)
 
 Input: standardized float32 DE windows [batch,4,62,5]. Output: window logits.
-Dataset trial loading and experiment launcher scripts are intentionally external.
+See prepare_data.py and run.py for the paper experiments.
 """
+from .data_standardization import DETrial, TrialBalancedStandardizer, WindowTrial
 from .global_pathway import GlobalPathway
 from .regional_pathway import RegionalPathway
-from .data_standardization import DETrial, WindowTrial, TrialBalancedStandardizer
 from .trial_logit_fusion import FusionParameters, fuse_trial_logits, select_fusion
 
 __all__ = ["GlobalPathway", "RegionalPathway", "DETrial", "WindowTrial",

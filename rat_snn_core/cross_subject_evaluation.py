@@ -1,15 +1,21 @@
 """Source-only inner LOSO, independent duration selection, and outer evaluation."""
 import numpy as np
+
 from .component_ablations import build_pathways
 from .data_standardization import prepare_training_and_evaluation
+from .evaluation_metrics import trial_metrics
 from .evaluation_protocols import source_inner_loso_folds
 from .settings import DATASETS
+from .training_personalization import (
+    final_source_retraining_epochs,
+    make_optimizer,
+    optimization_step,
+    seed_random_generators,
+    train_cross_subject_inner,
+    validation_objective,
+)
 from .trial_batch_sampling import SourceTrialSampler
-from .training_personalization import (seed_random_generators, make_optimizer, optimization_step,
-                                      validation_objective, train_cross_subject_inner,
-                                      final_source_retraining_epochs)
-from .trial_logit_fusion import predict_trial_logits, select_fusion, fuse_trial_logits
-from .evaluation_metrics import trial_metrics
+from .trial_logit_fusion import fuse_trial_logits, predict_trial_logits, select_fusion
 
 
 def evaluate_cross_subject_fold(dataset, source_trials, test_trials, seed, device="cpu",

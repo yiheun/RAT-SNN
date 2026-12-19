@@ -2,7 +2,9 @@
 import torch
 from torch import nn
 from torch.nn import functional as F
+
 from .electrode_metadata import LEFT_INDICES, RIGHT_INDICES
+from .sensitivity import current as run_options
 from .spiking_neurons import RegionalPLIF
 
 
@@ -46,8 +48,8 @@ class RegionalPathway(nn.Module):
         nn.init.zeros_(self.classifier.bias)
 
     def forward(self, x, return_details=False):
-        if x.ndim != 4 or tuple(x.shape[1:]) != (4, 62, 5) or not torch.isfinite(x).all():
-            raise ValueError("Expected finite standardized DE windows [B,4,62,5]")
+        if x.ndim != 4 or tuple(x.shape[1:]) != (run_options().window, 62, 5) or not torch.isfinite(x).all():
+            raise ValueError("Expected finite standardized DE windows [B,T,62,5]")
         spikes, membrane = self.temporal(self.encoder(self.transform(x)))
         logits = self.classifier(spikes.mean(1))
         if return_details:
